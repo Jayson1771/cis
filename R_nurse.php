@@ -1,47 +1,68 @@
 <?php
-    include('connect.php');
-if(isset($_POST['submit'])){
-    $student_id = $_POST['id']; // Logged-in user ID
+include('connect.php');
+session_start();
+
+if (!isset($_SESSION['email'])) {
+    die("<script>alert('You must be logged in.'); window.location.href='nurse_login.php';</script>");
+}
+
+if (isset($_POST['submit'])) {
+
+    $student_id = $_POST['id']; 
     $height = $_POST['height'];
     $weight = $_POST['weight'];
     $age = $_POST['age'];
     $sex = $_POST['sex'];
-    $program = $_POST['program'];
 
-    // Handle allergies, including "Other"
+
+    $check = mysqli_prepare($con, "SELECT id FROM students WHERE student_id = ?");
+    mysqli_stmt_bind_param($check, "i", $student_id);
+    mysqli_stmt_execute($check);
+    $result = mysqli_stmt_get_result($check);
+
+    if (mysqli_num_rows($result) == 0) {
+        echo "<script>alert('Student ID not found in students table!'); window.history.back();</script>";
+        exit;
+    }
+    $student_pk = $result->fetch_assoc()['id'];
+
+
     $allergies = $_POST['allergies'] ?? [];
     if (in_array('Other', $allergies) && !empty($_POST['other_allergy'])) {
         $allergies[] = $_POST['other_allergy'];
     }
     $allergies_str = count($allergies) ? implode(", ", array_diff($allergies, ['Other'])) : 'None';
 
-    // Handle medical history, including "Other"
+
     $medical_history = $_POST['medical_history'] ?? [];
     if (in_array('Other', $medical_history) && !empty($_POST['other_history'])) {
         $medical_history[] = $_POST['other_history'];
     }
     $medical_history_str = count($medical_history) ? implode(", ", array_diff($medical_history, ['Other'])) : 'None';
 
-    // Prepare SQL
-    $query = "INSERT INTO studentdata 
-              (student_id, height, weight, age, sex, program, allergies, medical_history) 
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-    $stmt = mysqli_prepare($conn, $query);
+    $query = "INSERT INTO medical_records 
+        (student_id, height, weight, age, sex, allergies, medical_history, date_recorded) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, NOW())";
+
+    $stmt = mysqli_prepare($con, $query);
+
     mysqli_stmt_bind_param(
         $stmt,
-        "ssssssss",
-        $student_id, $height, $weight, $age, $sex, $program, $allergies_str, $medical_history_str
+        "iiissss",
+        $student_pk, $height, $weight, $age, $sex, $allergies_str, $medical_history_str
     );
 
     if (mysqli_stmt_execute($stmt)) {
         echo "<script>alert('Medical assessment submitted successfully!'); window.location.href='dashboard.php';</script>";
     } else {
-        echo "<script>alert('Error: " . mysqli_error($conn) . "');</script>";
+        echo "<script>alert('Error: " . mysqli_error($con) . "');</script>";
     }
+
     mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    mysqli_close($con);
 }
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -155,7 +176,7 @@ if(isset($_POST['submit'])){
     <form class="medical-form" id="medicalForm" method="POST" action="">
     <h2 class="text-center mb-4" style="color: var(--primary);">Medical Assessment</h2>
 
-    <!-- New Fields: Age, Sex, Program -->
+
      <div class="row mb-4 g-3">
     <div class="col-md-4">
         <label class="form-label">Student ID</label>
@@ -175,22 +196,7 @@ if(isset($_POST['submit'])){
     </div>
 </div>
 
-<div class="row mb-4 g-3">
-    <div class="col-md-6">
-        <label class="form-label">Program</label>
-        <select name="program" class="form-select" required>
-            <option value="">Select</option>
-            <option value="BSED">BEED</option>
-            <option value="BSIT">BSIT</option>
-            <option value="BSENT">BSENT</option>
-            <option value="DOMT">DOMT</option>
-            <option value="DIT">DIT</option>
-        </select>
-    </div>
-</div>
 
-
-    <!-- BMI Calculation (Existing) -->
     <div class="mb-4">
         <h3>BMI Calculation</h3>
         <div class="row g-3">
@@ -203,11 +209,9 @@ if(isset($_POST['submit'])){
                 <input type="number" name="weight" class="form-control" min="10" max="300" step="0.1" required>
             </div>
         </div>
-        <button type="button" class="btn btn-primary mt-3" id="calculateBmi">Calculate BMI</button>
-        <div id="bmiResult" class="bmi-result"></div>
     </div>
 
-    <!-- Allergies (Existing) -->
+
     <div class="mb-4">
         <h3>Allergies</h3>
         <div class="d-flex flex-column gap-2">
@@ -237,7 +241,7 @@ if(isset($_POST['submit'])){
         </div>
     </div>
 
-    <!-- Medical History (Existing) -->
+
     <div class="mb-4">
         <h3>Medical History</h3>
         <div class="d-flex flex-column gap-2">

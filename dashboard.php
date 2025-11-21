@@ -1,18 +1,21 @@
 <?php
 session_start();
 include 'connect.php';
-if (!isset($_SESSION['username'])) {
+if (!isset($_SESSION['email'])) {
     die("<script>alert('You must be logged in.'); window.location.href='nurse_login.php';</script>");
 }
 $query = "
-    SELECT sex, weight, height
-    FROM students
-    WHERE (LRN_number, registration_time) IN (
-        SELECT LRN_number, MAX(registration_time)
-        FROM students
-        GROUP BY LRN_number
-    )";
-$result = $conn->query($query);
+    SELECT mr.sex, mr.weight, mr.height
+    FROM medical_records mr
+    INNER JOIN (
+        SELECT student_id, MAX(date_recorded) AS latest_record
+        FROM medical_records
+        GROUP BY student_id
+    ) AS latest
+    ON mr.student_id = latest.student_id AND mr.date_recorded = latest.latest_record
+";
+$result = $con->query($query);
+
 
 $total_students = 0;
 $male_students = 0;
@@ -26,6 +29,7 @@ $female_underweight = 0;
 
 while ($row = $result->fetch_assoc()) {
     $total_students++;
+
     $sex = strtolower($row['sex']);
     $weight = floatval($row['weight']);
     $height_cm = floatval($row['height']);
@@ -50,6 +54,61 @@ while ($row = $result->fetch_assoc()) {
             if ($is_underweight) $female_underweight++;
         }
     }
+    // ------------------------
+// BMI LINE GRAPH SECTION
+// ------------------------
+
+$selected_month = $_GET['month'] ?? date('Y-m'); // default current month
+
+$start_date = $selected_month . "-01";
+$end_date = $selected_month . "-31";
+
+$bmiQuery = "
+    SELECT 
+        DATE(date_recorded) AS record_date,
+        weight,
+        height
+    FROM medical_records
+    WHERE date_recorded BETWEEN '$start_date' AND '$end_date'
+    ORDER BY date_recorded ASC
+";
+
+$bmiResult = $con->query($bmiQuery);
+
+$bmi_data = [];
+$bmi_labels = [];
+
+while ($row = $bmiResult->fetch_assoc()) {
+    $height_m = $row['height'] / 100;
+
+    if ($height_m > 0) {
+        $bmi = $row['weight'] / ($height_m * $height_m);    
+        $date = $row['record_date'];
+
+        // Group BMI by date (average)
+        if (!isset($bmi_data[$date])) {
+            $bmi_data[$date] = ['total' => 0, 'count' => 0];
+        }
+
+        $bmi_data[$date]['total'] += $bmi;
+        $bmi_data[$date]['count']++;
+    }
+}
+
+// Prepare data for JS
+$line_labels = [];
+$line_values = [];
+
+foreach ($bmi_data as $date => $info) {
+    $line_labels[] = $date;
+    $line_values[] = round($info['total'] / $info['count'], 2);
+}
+
+$line_labels_json = json_encode($line_labels);
+$line_values_json = json_encode($line_values);
+
+
+
 }
 
 $total_healthy = $healthy_males + $healthy_females;
@@ -83,7 +142,7 @@ $total_healthy = $healthy_males + $healthy_females;
                     <span>Dashboard</span></a>
             </li>
             <li class="nav-item active">
-                <a class="nav-link" href="signup.php">
+                <a class="nav-link" href="c.php">
                     <i class="fas fa-fw fa-tachometer-alt"></i>
                     <span>Create Account for Student</span></a>
             </li>
@@ -98,6 +157,11 @@ $total_healthy = $healthy_males + $healthy_females;
                     <span>About</span></a>
             </li>
             <li class="nav-item">
+                <a class="nav-link" href="feeding_program.php">
+                    <i class="fas fa-fw fa-question"></i>
+                    <span>Feeding Program</span></a>
+            </li>
+            <li class="nav-item">
                 <a class="nav-link" href="logout.php">
                     <i class="fas fa-fw fa-sign-out-alt"></i>
                     <span>Logout</span></a>
@@ -108,7 +172,7 @@ $total_healthy = $healthy_males + $healthy_females;
             <div id="content">
 
                 <nav class="navbar navbar-expand navbar-light bg-white topbar mb-4 static-top shadow">
-                    <h1 class="h3 mb-0 text-gray-800">CIS Dashboard, Welcome Back <?php echo $_SESSION['username']; ?></h1>
+                    <h1 class="h3 mb-0 text-gray-800">CIS Dashboard, Welcome Back <?= $_SESSION['LastName']; ?></h1>
                 </nav>
 
 
@@ -211,6 +275,22 @@ $total_healthy = $healthy_males + $healthy_females;
         </div>
     </div>
 </div>
+<div class="col-xl-12">
+    <div class="card shadow mb-4">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+            <h6 class="m-0 font-weight-bold text-primary">BMI Trend Line (Monthly)</h6>
+
+            <!-- MONTH SELECTOR -->
+            <form method="GET">
+                <input type="month" name="month" value="<?= $selected_month ?>" class="form-control" onchange="this.form.submit()">
+            </form>
+        </div>
+
+        <div class="card-body">
+            <canvas id="bmiLineChart"></canvas>
+        </div>
+    </div>
+</div>
 
                         </div>                       
                     </div>
@@ -261,6 +341,33 @@ $total_healthy = $healthy_males + $healthy_females;
         }
     });
     </script>
+    <script>
+const bmiLineChart = new Chart(document.getElementById('bmiLineChart'), {
+    type: 'line',
+    data: {
+        labels: <?= $line_labels_json ?>,
+        datasets: [{
+            label: 'Average BMI Per Day',
+            data: <?= $line_values_json ?>,
+            fill: false,
+            borderColor: '#1cc88a',
+            tension: 0.2,
+            pointRadius: 4,
+            pointBackgroundColor: '#1cc88a'
+        }]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: { display: true }
+        },
+        scales: {
+            y: { beginAtZero: false }
+        }
+    }
+});
+</script>
+
 </body>
 
 </html>

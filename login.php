@@ -1,30 +1,96 @@
 <?php
+ob_start(); 
 session_start();
-include("connect.php");
-include("functions.php");
-if ($_SERVER['REQUEST_METHOD'] == "POST") {
-  $username = $_POST['username'];
-  $password = $_POST['password'];
+include "connect.php";
 
-  if (!empty($username) && !empty($password) && !is_numeric($username)) {
-    $query = "SELECT * FROM users WHERE username = ? AND pass_word = ? AND role = 'student'";
-    $stmt = mysqli_prepare($conn, $query);
-    mysqli_stmt_bind_param($stmt, "ss", $username, $password);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
+if (isset($_POST['continue'])) {
 
-    if ($result && mysqli_num_rows($result) > 0) {
-      $user_data = mysqli_fetch_assoc($result);
-      if ($user_data['pass_word'] === $password && $user_data['username'] === $username) {
-        $_SESSION['username'] = $user_data['username'];
-        header("Location: home.php");
+    $email = $_POST['email'];
+    $password = $_POST['password'];
+
+    $sql = "SELECT * FROM users WHERE email = ?";
+    $stmt = $con->prepare($sql);
+    $stmt->bind_param("s", $email);
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+    if ($result->num_rows === 1) {
+        $user = $result->fetch_assoc();
+
+        if (password_verify($password, $user['password_hash'])) {
+
+            $_SESSION['user_id'] = $user['id'];
+            $_SESSION['role'] = $user['role'];
+            $_SESSION['email'] = $user['email'];
+
+            /* NURSE LOGIN */
+            if ($user['role'] === 'nurse') {
+                $query = "SELECT * FROM nurses WHERE user_id = '{$user['id']}' LIMIT 1";
+                $result = mysqli_query($con, $query);
+
+                if ($result && mysqli_num_rows($result) > 0) {
+                    $nurse = mysqli_fetch_assoc($result);
+                    $_SESSION['FirstName'] = $nurse['FirstName'];
+                    $_SESSION['LastName'] = $nurse['LastName'];
+                    $_SESSION['MiddleName'] = $nurse['MiddleName'];
+                }
+
+                header("Location: dashboard.php");
+                exit;
+            }
+
+
+            elseif ($user['role'] === 'teacher') {
+                $query = "SELECT * FROM teachers WHERE user_id = '{$user['id']}' LIMIT 1";
+                $result = mysqli_query($con, $query);
+
+                if ($result && mysqli_num_rows($result) > 0) {
+                    $teacher = mysqli_fetch_assoc($result);
+                    $_SESSION['FirstName'] = $teacher['FirstName'];
+                    $_SESSION['LastName'] = $teacher['LastName'];
+                    $_SESSION['MiddleName'] = $teacher['MiddleName'];
+                    $_SESSION['department'] = $teacher['department'];
+                    $_SESSION['section'] = $teacher['section'];
+                }
+
+                header("Location: teacher_dashboard.php");
+                exit;
+            }
+
+
+            elseif ($user['role'] === 'user') {
+                $query = "SELECT * FROM students WHERE user_id = '{$user['id']}' LIMIT 1";
+                $result = mysqli_query($con, $query);
+
+                if ($result && mysqli_num_rows($result) > 0) {
+                    $student = mysqli_fetch_assoc($result);
+                    $_SESSION['student_pk'] = $student['id'];
+                    $_SESSION['FirstName'] = $student['FirstName'];
+                    $_SESSION['LastName'] = $student['LastName'];
+                    $_SESSION['MiddleName'] = $student['MiddleName'];
+                    $_SESSION['student_id'] = $student['student_id'];
+
+
+                }
+
+                header("Location: home.php");
+                exit;
+            }
+
+        } else {
+            $_SESSION['error'] = "Incorrect password";
+            header("Location: login.php");
+            exit;
+        }
+
+    } else {
+        $_SESSION['error'] = "Email not found";
+        header("Location: login.php");
         exit;
-      }
-    }
-}else {
-        echo "<script>alert('Incorrect Student ID or Student ID doesn\\'t exist');</script>";
     }
 }
+
+ob_end_flush();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -140,9 +206,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
     <header>
         <h1>Clinic Information System</h1>
     </header>
-    <div class="text-start mt-3" style="padding: 20px;">
-    <a href="sign_in.php" class="btn btn-secondary">← Back</a>
-    </div>
     <div class="login-container">
         <div class="login-card">
 
@@ -150,12 +213,12 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
                 <i class="fas fa-hospital"></i>
             </div>
             
-            <h2 class="mb-4">Student Login</h2>
+            <h2 class="mb-4">Login Page</h2>
             
             <form id="loginForm" method="POST">
                 <div class="mb-3">
-                    <label for="studentId" class="form-label">Student Username</label>
-                    <input name="username" type="text" class="form-control" id="studentId" placeholder="Enter your student username" required>
+                    <label for="studentId" class="form-label">Student Email</label>
+                    <input name="email" type="email" class="form-control" id="studentId" placeholder="Enter your student Email" required>
                     <label for="studentId" class="form-label">Student Password</label>
                     <input name="password" type="password" class="form-control" id="studentId" placeholder="Enter your password" required>
                     <div id="studentIdError" class="error-message d-none">Please enter your student Username and Password</div>

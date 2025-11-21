@@ -1,52 +1,60 @@
 <?php
 include 'connect.php';
 session_start();
+
 if ($_SERVER['REQUEST_METHOD'] == "POST") {
-    // Ensure user is logged in
-    if (!isset($_SESSION['id'])) {
+
+    if (!isset($_SESSION['email'])) {
         die("<script>alert('You must be logged in to access this page.'); window.location.href='login.php';</script>");
     }
-
-    $student_id = $_SESSION['username']; // Logged-in user ID
     $height = $_POST['height'];
     $weight = $_POST['weight'];
     $age = $_POST['age'];
     $sex = $_POST['sex'];
-    $program = $_POST['program'];
+    $student_pk = $_SESSION['student_pk'];
 
-    // Handle allergies, including "Other"
+
+
     $allergies = $_POST['allergies'] ?? [];
     if (in_array('Other', $allergies) && !empty($_POST['other_allergy'])) {
         $allergies[] = $_POST['other_allergy'];
     }
     $allergies_str = count($allergies) ? implode(", ", array_diff($allergies, ['Other'])) : 'None';
 
-    // Handle medical history, including "Other"
     $medical_history = $_POST['medical_history'] ?? [];
     if (in_array('Other', $medical_history) && !empty($_POST['other_history'])) {
         $medical_history[] = $_POST['other_history'];
     }
     $medical_history_str = count($medical_history) ? implode(", ", array_diff($medical_history, ['Other'])) : 'None';
 
-    // Prepare SQL
-    $query = "INSERT INTO studentdata 
-              (LRN_number, name, weight, height, age, sex, section, medical_history) 
-              VALUES (?, ?, ?, ?, ?, ?, ?)";
-    $stmt = mysqli_prepare($conn, $query);
-    mysqli_stmt_bind_param(
-        $stmt,
-        "ssssssss",
-        $student_id, $height, $weight, $age, $sex, $program, $allergies_str, $medical_history_str
-    );
+
+    $query = "INSERT INTO medical_records 
+            ( student_id, height, weight, age, sex, allergies, medical_history, date_recorded) 
+          VALUES ( ?, ?, ?, ?, ?, ?, ?, NOW())";
+
+$stmt = mysqli_prepare($con, $query);
+
+mysqli_stmt_bind_param(
+    $stmt,
+    "iiissss",
+    $student_pk,
+    $height,
+    $weight,
+    $age,
+    $sex,
+    $allergies_str,
+    $medical_history_str
+);
+
 
     if (mysqli_stmt_execute($stmt)) {
         echo "<script>alert('Medical assessment submitted successfully!'); window.location.href='home.php';</script>";
     } else {
-        echo "<script>alert('Error: " . mysqli_error($conn) . "');</script>";
+        echo "<script>alert('Error: " . mysqli_error($con) . "');</script>";
     }
 
     mysqli_stmt_close($stmt);
-    mysqli_close($conn);
+    mysqli_close($con);
 }
 ?>
 
@@ -178,18 +186,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
                 <option value="Female">Female</option>
             </select>
         </div>
-        <div class="col-md-4">
-            <label class="form-label">Program</label>
-            <select name="program" class="form-select" required>
-                <option value="">Select</option>
-                <option value="BSED">BEED</option>
-                <option value="BSIT">BSIT</option>
-                <option value="BSENT">BSENT</option>
-                <option value="DOMT">DOMT</option>
-                <option value="DIT">DIT</option>
-                
-            </select>
-        </div>
     </div>
 
     <!-- BMI Calculation (Existing) -->
@@ -205,7 +201,6 @@ if ($_SERVER['REQUEST_METHOD'] == "POST") {
                 <input type="number" name="weight" class="form-control" min="10" max="300" step="0.1" required>
             </div>
         </div>
-        <button type="button" class="btn btn-primary mt-3" id="calculateBmi">Calculate BMI</button>
         <div id="bmiResult" class="bmi-result"></div>
     </div>
 

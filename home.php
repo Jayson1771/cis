@@ -1,7 +1,7 @@
 <?php
     session_start();
     include 'connect.php';
-    if (!isset($_SESSION['username'])) {
+    if (!isset($_SESSION['email'])) {
     die("<script>alert('You must enter your Student.'); window.location.href='sign_in.php';</script>");
 }
 ?>
@@ -186,7 +186,8 @@
 
     <div class="main-container">
         <div class="welcome-message">
-            <h2>Clinic Management Portal</h2>
+            <h2>Clinic Management Portal <?php echo $_SESSION['LastName'];
+?></h2>
             <p>Access student health form records or create new medical entries with just one click</p>
         </div>
 

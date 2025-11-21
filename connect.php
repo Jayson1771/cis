@@ -2,6 +2,6 @@
     $dbhost="localhost";
     $user_n="root";
     $pass="";
-    $dbname="newcis";
+    $dbname="newsql";
     $con = new mysqli($dbhost, $user_n, $pass, $dbname);
 ?>

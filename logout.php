@@ -3,6 +3,6 @@ session_start();
 include 'connect.php';
 session_destroy();
 session_abort();
-header("Location: sign_in.php");
+header("Location: login.php");
 exit;
 ?>

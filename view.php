@@ -2,16 +2,15 @@
 include 'connect.php';
 session_start();
 
-if (!isset($_SESSION['username'])) {
+if (!isset($_SESSION['email'])) {
     die("<script>alert('You must be logged in.'); window.location.href='login.php';</script>");
 }
 
-$student_id = $_SESSION['username'];
+$student_id = $_SESSION['student_pk'];
 
-// Fetch medical records from database
-$query = "SELECT * FROM students WHERE 'username' = ?";
-$stmt = $conn->prepare($query);
-$stmt->bind_param("s", $student_id);
+$query = "SELECT * FROM medical_records WHERE student_id = ? ORDER BY date_recorded DESC";
+$stmt = $con->prepare($query);
+$stmt->bind_param("i", $student_id);
 $stmt->execute();
 $result = $stmt->get_result();
 
@@ -123,7 +122,7 @@ while ($row = $result->fetch_assoc()) {
 <body>
     <div class="header">
         <div class="container d-flex justify-content-between align-items-center">
-            <h1>My Medical Records</h1>
+            <h1>My Medical Records <?= $_SESSION['LastName']; ?></h1>
             <button id="newRecordBtn" class="back-btn">New Record</button>
         </div>
     </div>
@@ -149,7 +148,6 @@ while ($row = $result->fetch_assoc()) {
                     <div class="record-details">
                         <div class="detail-row"><span class="detail-label">Age:</span> <?= htmlspecialchars($record['age']) ?></div>
                         <div class="detail-row"><span class="detail-label">Sex:</span> <?= htmlspecialchars($record['sex']) ?></div>
-                        <div class="detail-row"><span class="detail-label">Program:</span> <?= htmlspecialchars($record['program']) ?></div>
                         <div class="detail-row"><span class="detail-label">Height:</span> <?= htmlspecialchars($record['height']) ?> cm</div>
                         <div class="detail-row"><span class="detail-label">Weight:</span> <?= htmlspecialchars($record['weight']) ?> kg</div>
 

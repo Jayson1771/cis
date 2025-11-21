@@ -1,6 +1,10 @@
 <?php
    include ("connect.php");
    session_start();
+   if(!isset($_SESSION['email'])){
+    header("Location: sign_in.php");
+    exit();
+   }
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -77,7 +81,7 @@
                     <span>Create Student Record</span></a>
             </li>
         <li class="active"><a href="#"><i class="fa-solid fa-question me-2"></i>About</a></li>
-        <li><a href="sign_in.php"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
+        <li><a href="logout.php"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
       </ul>
     </div>
 
